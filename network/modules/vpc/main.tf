@@ -92,3 +92,22 @@ resource "aws_route_table_association" "public" {
   subnet_id      = each.value.id
   route_table_id = aws_route_table.public.id
 }
+
+resource "aws_route_table" "private" {
+  for_each = local.private_subnets
+
+  vpc_id = aws_vpc.this.id
+
+  tags = {
+    Name      = "${var.name}-private-${each.value.index + 1}"
+    Project   = "aws-platform-foundation"
+    ManagedBy = "Terraform"
+  }
+}
+
+resource "aws_route_table_association" "private" {
+  for_each = aws_subnet.private
+
+  subnet_id      = each.value.id
+  route_table_id = aws_route_table.private[each.key].id
+}
