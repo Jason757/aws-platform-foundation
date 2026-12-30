@@ -70,3 +70,60 @@ resource "aws_s3_bucket_ownership_controls" "state" {
     object_ownership = "BucketOwnerEnforced"
   }
 }
+
+data "aws_iam_policy_document" "state_tls" {
+  statement {
+    sid    = "RestrictToTLSRequestsOnly"
+    effect = "Deny"
+
+    actions = ["s3:*"]
+
+    resources = [
+      aws_s3_bucket.state.arn,
+      "${aws_s3_bucket.state.arn}/*",
+    ]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:PrincipalIsAWSService"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "state_tls" {
+  bucket = aws_s3_bucket.state.id
+  policy = data.aws_iam_policy_document.state_tls.json
+}
+
+resource "aws_budgets_budget" "monthly" {
+  name         = "nw-aws-platform-monthly"
+  budget_type  = "COST"
+  limit_amount = "25"
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 80
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.budget_email]
+  }
+
+  tags = {
+    Project   = "aws-platform-foundation"
+    ManagedBy = "Terraform"
+  }
+}
