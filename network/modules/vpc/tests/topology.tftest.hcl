@@ -43,3 +43,15 @@ run "builds_three_az_topology" {
     error_message = "The public route table must include the default internet route."
   }
 }
+
+run "rejects_two_az_topology" {
+  command = plan
+
+  variables {
+    availability_zones = ["us-east-1a", "us-east-1b"]
+  }
+
+  expect_failures = [
+    var.availability_zones,
+  ]
+}
